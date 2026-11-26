@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hvs-bar-traceback"
+version = "0.1.0"
+description = "Measure the Galactic bar's effect on a star's closest approach to the Galactic centre"
+readme = "README.md"
+authors = [{name = "Yibo Yao"}]
+requires-python = ">=3.11"
+license = "MIT AND LicenseRef-AGAMA"
+license-files = ["LICENSE", "AGAMA-LICENSE"]
+dependencies = ["numpy>=1.24", "scipy>=1.10", "astropy>=7"]
+
+[project.urls]
+Repository = "https://github.com/VonSkylar/hvs-bar-traceback"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+hvs_bar_traceback = ["data/*.ini"]
