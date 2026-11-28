@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hvs-bar-traceback"
-version = "0.2.0.dev0"
+version = "0.2.0"
 description = "Measure the Galactic bar's effect on a star's closest approach to the Galactic centre"
 readme = "README.md"
 authors = [{name = "Yibo Yao"}]

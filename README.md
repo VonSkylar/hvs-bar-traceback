@@ -4,15 +4,12 @@ How much does the Milky Way bar change a hypervelocity star's inferred closest a
 
 ## Installation
 
-Use Python 3.11 or later in an activated environment. Install the pinned AGAMA revision, then install the package from GitHub. Building AGAMA requires a C++ compiler and GSL. Its setup may prompt for optional libraries and may require platform-specific compiler and library paths. [AGAMA installation guide](https://github.com/GalacticDynamics-Oxford/Agama/blob/60d8d8b8dce4eea33e500c34700f28ebc6bbfd7b/INSTALL)
+Use Python 3.11 or later in an activated environment. Install the pinned AGAMA revision, then install the versioned wheel. Building AGAMA requires a C++ compiler and GSL. Its setup may prompt for optional libraries and may require platform-specific compiler and library paths. [AGAMA installation guide](https://github.com/GalacticDynamics-Oxford/Agama/blob/60d8d8b8dce4eea33e500c34700f28ebc6bbfd7b/INSTALL) · [GitHub Release v0.2.0](https://github.com/VonSkylar/hvs-bar-traceback/releases/tag/v0.2.0)
 
 ```sh
 python -m pip install "numpy==2.2.6" "scipy==1.15.2" "astropy==7.0.1" setuptools wheel
 python -m pip install -v --no-build-isolation "https://github.com/GalacticDynamics-Oxford/Agama/archive/60d8d8b8dce4eea33e500c34700f28ebc6bbfd7b.zip"
-git clone https://github.com/VonSkylar/hvs-bar-traceback.git
-cd hvs-bar-traceback
-python -m pip install .
-python examples/single_star.py
+python -m pip install "https://github.com/VonSkylar/hvs-bar-traceback/releases/download/v0.2.0/hvs_bar_traceback-0.2.0-py3-none-any.whl"
 ```
 
 Start the analysis in a fresh Python session. The first call initializes AGAMA in kpc, km/s and solar masses. These are process-wide units, so initialize them before creating other AGAMA objects in the same session.

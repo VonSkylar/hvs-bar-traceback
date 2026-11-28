@@ -2,7 +2,8 @@ cff-version: 1.2.0
 message: "Please cite this software version and the scientific sources listed in the README."
 type: software
 title: "hvs-bar-traceback"
-version: 0.2.0.dev0
+version: 0.2.0
+date-released: 2026-11-28
 authors:
   - family-names: Yao
     given-names: Yibo
