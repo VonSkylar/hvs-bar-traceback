@@ -9,6 +9,7 @@ import numpy as np
 
 from ._frames import GALCEN_FRAME
 from ._orbits import load_potentials, trace
+from ._uncertainties import ObservationErrors, draw_observations
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,9 @@ class SampleComparison:
     draws: QTable
     delta_percentiles: u.Quantity
     observational_scale: u.Quantity
+    r_min_bar_percentiles: u.Quantity
+    r_min_axi_percentiles: u.Quantity
+    bar_to_observational_ratio: float | None
 
 
 @dataclass(frozen=True)
@@ -80,11 +84,15 @@ def compare_traceback(
     lookback: u.Quantity,
     offset_threshold: u.Quantity | None = None,
     samples: SkyCoord | None = None,
+    errors: ObservationErrors | None = None,
+    n_samples: int = 1000,
+    seed: int | None = None,
 ) -> TracebackComparison:
     """Trace one nominal SkyCoord and optional paired draws from today to -lookback.
 
     lookback is a positive time quantity. offset_threshold is a nonnegative length.
-    samples is a 1-D SkyCoord of equal-weight joint draws for this star.
+    Use errors to generate n_samples draws, optionally with a reproducible
+    seed, or supply a 1-D SkyCoord of equal-weight joint draws via samples.
     Distances are returned in pc and signed times in Myr relative to the present.
     Sample percentiles [16, 50, 84] refer to signed bar-minus-axisymmetric offsets.
     """
@@ -98,6 +106,10 @@ def compare_traceback(
             raise ValueError("offset_threshold must be nonnegative.")
 
     states = _states(star, nominal=True)
+    if errors is not None:
+        if samples is not None:
+            raise ValueError("Supply either errors or samples.")
+        samples = draw_observations(star, errors, n_samples, seed)
     if samples is not None:
         states = np.vstack((states, _states(samples, nominal=False)))
     bar, axi = load_potentials()
@@ -114,10 +126,14 @@ def compare_traceback(
             "time_bar": tb[1:], "time_axi": ta[1:],
             "endpoint_bar": eb[1:], "endpoint_axi": ea[1:],
         })
+        observational_scale = np.median(abs(rb[1:] - rb[0]))
         summary = SampleComparison(
             draws=rows,
             delta_percentiles=np.percentile(delta[1:], [16, 50, 84]),
-            observational_scale=np.median(abs(rb[1:] - rb[0])),
+            observational_scale=observational_scale,
+            r_min_bar_percentiles=np.percentile(rb[1:], [16, 50, 84]),
+            r_min_axi_percentiles=np.percentile(ra[1:], [16, 50, 84]),
+            bar_to_observational_ratio=float(offset / observational_scale) if observational_scale.value > 0 else None,
         )
     return TracebackComparison(
         bar=ClosestApproach(rb[0], tb[0], bool(eb[0])),

@@ -1,51 +1,79 @@
 # hvs-bar-traceback
 
-How much does the Milky Way bar change a hypervelocity star's inferred closest approach to the Galactic centre? Supply the star's present-day position and velocity and a lookback time. The package traces the same state in the rotating Hunter et al. (2024) potential and its mass-matched axisymmetric counterpart. It returns the minimum three-dimensional Galactocentric distance in each model and their signed difference in parsecs.
+How much does the Milky Way bar change a hypervelocity star's inferred closest approach to the Galactic centre? Supply the star's present-day observables, measurement uncertainties and a lookback time. The package traces the same state in the rotating Hunter et al. (2024) potential and its mass-matched axisymmetric counterpart. It reports the change in minimum three-dimensional Galactocentric distance in parsecs and compares its magnitude with the uncertainty propagated from the observations.
 
 ## Installation
 
-Use Python 3.11 or later and install AGAMA separately. The reference build uses Python 3.11, NumPy 2.2.6, SciPy 1.15.2 and Astropy 7.0.1. Building AGAMA requires a C++ compiler and GSL. In an activated Python environment, install the dependencies, build the fixed AGAMA revision, and install the release wheel. Follow AGAMA's platform-specific instructions for compiler and library paths. [AGAMA installation guide](https://github.com/GalacticDynamics-Oxford/Agama/blob/60d8d8b8dce4eea33e500c34700f28ebc6bbfd7b/INSTALL)
+Use Python 3.11 or later in an activated environment. Install the pinned AGAMA revision, then install the package from GitHub. Building AGAMA requires a C++ compiler and GSL. Its setup may prompt for optional libraries and may require platform-specific compiler and library paths. [AGAMA installation guide](https://github.com/GalacticDynamics-Oxford/Agama/blob/60d8d8b8dce4eea33e500c34700f28ebc6bbfd7b/INSTALL)
 
 ```sh
 python -m pip install "numpy==2.2.6" "scipy==1.15.2" "astropy==7.0.1" setuptools wheel
 python -m pip install -v --no-build-isolation "https://github.com/GalacticDynamics-Oxford/Agama/archive/60d8d8b8dce4eea33e500c34700f28ebc6bbfd7b.zip"
-python -m pip install "https://github.com/VonSkylar/hvs-bar-traceback/releases/download/v0.1.0/hvs_bar_traceback-0.1.0-py3-none-any.whl"
+git clone https://github.com/VonSkylar/hvs-bar-traceback.git
+cd hvs-bar-traceback
+python -m pip install .
+python examples/single_star.py
 ```
 
-AGAMA can prompt for optional libraries during compilation. Orbit integration requires GSL. Start the analysis in a fresh Python session. The first call initializes AGAMA in kpc, km/s and solar masses. These are process-wide units, so initialize them before creating other AGAMA objects in the same session.
+Start the analysis in a fresh Python session. The first call initializes AGAMA in kpc, km/s and solar masses. These are process-wide units, so initialize them before creating other AGAMA objects in the same session.
 
-## One star
+## Compare the bar offset with measurement uncertainty
+
+The example uses Gaia DR3 astrometry, a DESI radial velocity and the inferred distance of the observed candidate DESI-HVS1. It holds the published sky position fixed and samples the reported proper-motion and radial-velocity errors independently, with a Gaussian distance uncertainty of 0.375 kpc from half the published 16th–84th percentile interval. [Deng et al. (2026), Table 1 and §2.2](https://arxiv.org/html/2604.21646v1) · [Runnable example](examples/single_star.py)
 
 ```python
 from astropy import units as u
 from astropy.coordinates import SkyCoord
-from hvs_bar_traceback import compare_traceback
+from hvs_bar_traceback import ObservationErrors, compare_traceback
 
+pm = u.mas / u.yr
+rv = u.km / u.s
 star = SkyCoord(
-    ra=266.89663576 * u.deg, dec=-22.93141702 * u.deg,
-    distance=12.849049 * u.kpc,
-    pm_ra_cosdec=-1.97765643 * u.mas / u.yr, pm_dec=-0.99890112 * u.mas / u.yr,
-    radial_velocity=684.503855 * u.km / u.s, frame="icrs",
+    ra="16:07:59.05", dec="+33:50:35.27", unit=(u.hourangle, u.deg),
+    distance=3.77 * u.kpc, pm_ra_cosdec=-18.545 * pm, pm_dec=20.904 * pm,
+    radial_velocity=-145.44 * rv, frame="icrs",
 )
-result = compare_traceback(star, lookback=20 * u.Myr, offset_threshold=20 * u.pc)
-print(result.bar.r_min, result.axisymmetric.r_min, result.delta_r_min)
+errors = ObservationErrors(
+    distance=(0.39 + 0.36) / 2 * u.kpc,
+    pm_ra_cosdec=0.046 * pm, pm_dec=0.056 * pm, radial_velocity=0.81 * rv,
+)
+result = compare_traceback(star, lookback=30 * u.Myr, errors=errors, n_samples=1000, seed=42)
+print(result.delta_r_min)
+print(result.samples.observational_scale)
+print(result.samples.bar_to_observational_ratio)
 ```
 
-For this synthetic star the closest distances are 149.70 pc and 143.53 pc. Including the rotating bar increases the minimum distance by 6.17 pc. The absolute offset is below the illustrative 20 pc threshold.
+In this H24 comparison, including the rotating bar reduces the nominal closest distance by **45.76 pc**. The propagated observational scale is **72.59 pc**. The absolute bar offset is **0.63 times** the observational scale for this star, lookback window and error model.
 
-Choose a positive lookback time appropriate to the star's lifetime or the interval of interest. Each model returns `r_min`, the signed `time` of closest approach in Myr relative to the present, and `at_endpoint`. An endpoint minimum describes the best approach within the supplied window. `delta_r_min` is the rotating-bar value minus the axisymmetric value. `abs_delta_r_min` is its magnitude. For a supplied nonnegative `offset_threshold`, `threshold_met` tests whether the magnitude reaches or exceeds that threshold.
+### Input fields
 
-## Observational uncertainty
+| Observable | ICRS `SkyCoord` field and example unit | `ObservationErrors` field and example unit |
+| --- | --- | --- |
+| Right ascension | `ra`, deg | `ra_cosdec`, mas (Gaia `ra_error`) |
+| Declination | `dec`, deg | `dec`, mas (Gaia `dec_error`) |
+| Heliocentric distance | `distance`, kpc | `distance`, kpc |
+| Proper motion in right ascension | `pm_ra_cosdec`, mas/yr (Gaia `pmra`) | `pm_ra_cosdec`, mas/yr (Gaia `pmra_error`) |
+| Proper motion in declination | `pm_dec`, mas/yr (Gaia `pmdec`) | `pm_dec`, mas/yr (Gaia `pmdec_error`) |
+| Heliocentric radial velocity | `radial_velocity`, km/s | `radial_velocity`, km/s |
 
-Supply an equal-weight, one-dimensional array of six-dimensional `SkyCoord` draws for the same star via `samples=draws`. Each draw goes into both potentials. Use jointly sampled distances, proper motions and radial velocities when the underlying measurements or distance inference are correlated. The runnable example draws a 1% Gaussian distance error at fixed sky position, proper motions and radial velocity. Each distance draw changes both the position and transverse velocity. [Example script](examples/single_star.py)
+Pass Gaussian standard deviations with units. A zero standard deviation holds a coordinate fixed. The two sky-position errors default to zero. This model samples radial velocity and distance independently of each other and of the astrometry, and truncates the Gaussian distance distribution at zero. For an independently determined distance posterior, pass its positive equal-weight distances as `distance_samples` instead of a distance standard deviation.
+
+For Gaia astrometry, `astrometric_correlation` takes a symmetric 4×4 correlation matrix with unit diagonal. Its order is eastward position (Δα cos δ), declination, `pmra`, and `pmdec`. The upper-triangle elements, read row by row, are `ra_dec_corr`, `ra_pmra_corr`, `ra_pmdec_corr`, `dec_pmra_corr`, `dec_pmdec_corr`, and `pmra_pmdec_corr`. Omitting the matrix uses independent draws. [Gaia DR3 error conventions](https://gea.esac.esa.int/archive/documentation/GDR3/Data_processing/chap_cu3ast/sec_cu3ast_intro/ssec_cu3ast_intro_tansforms.html)
+
+If your distance inference couples distance to proper motion, supply the equal-weight joint posterior as a one-dimensional `SkyCoord` array via `samples=draws`. Supply either `errors` or `samples`. Both paths trace each realization in both potentials, keeping the observations paired. [Example of joint inference from the parallax likelihood, Liao et al. (2023), §2](https://doi.org/10.3847/2041-8213/acb7d9)
+
+### Reading the result
 
 | Result | Interpretation |
 | --- | --- |
-| `result.samples.draws` | One row per input draw in the original order, with both distances, times, endpoint flags and signed offset |
-| `result.samples.delta_percentiles` | 16th, 50th and 84th percentiles of the paired signed offsets, in pc |
+| `result.bar.r_min`, `result.axisymmetric.r_min` | Nominal three-dimensional closest distance in each model, in pc |
+| `result.delta_r_min`, `result.abs_delta_r_min` | Signed bar-minus-control shift and its magnitude, in pc |
 | `result.samples.observational_scale` | Median absolute change in barred-model closest distance from its nominal value, in pc |
+| `result.samples.bar_to_observational_ratio` | Nominal absolute bar offset divided by the observational scale. Above one, the bar offset is larger. Below one, the observational scale is larger. A zero scale yields `None`. |
+| `result.samples.r_min_bar_percentiles`, `result.samples.r_min_axi_percentiles`, `result.samples.delta_percentiles` | 16th, 50th and 84th percentiles of each model's closest distance and the paired signed offset, in pc |
+| `result.samples.draws` | One row per draw with both distances, times, endpoint flags and signed offset |
 
-Compare `result.abs_delta_r_min` with `result.samples.observational_scale` to assess the bar-induced shift relative to the supplied measurement uncertainties. In the example's 128 seeded draws the paired offset percentiles are 3.62, 6.21 and 7.93 pc. The observational scale is 10.86 pc, larger than this star's nominal 6.17 pc bar-induced shift over 20 Myr.
+Set a positive lookback time appropriate to the star and the interval of interest. Each nominal solution includes the time of closest approach in signed Myr relative to the present, and `at_endpoint` flags minima at either window limit. An optional `offset_threshold` sets a distance for the `threshold_met` comparison. Calling without `errors` or `samples` computes the nominal comparison alone.
 
 ## Model and numerical method
 
